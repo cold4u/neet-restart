@@ -1,5 +1,7 @@
 'use strict';
 const paths={
+ leaf:'M3 21Q8 11 16 8M6 16C2 4 16 6 21 2Q22 22 6 16Z',
+ strength:'M2 10v4M5 6v12M8 8v8M8 12h8M16 8v8M19 6v12M22 10v4',
  book:'M12 6C8 3 5 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-6-1-10 2v15',
  pen:'M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4M13 21h8',
  walk:'M14 5a2 2 0 1 1 0-4 2 2 0 0 1 0 4M6 13l1-4 5-2 4 5h4M12 8l-2 6 5 3 1 5M10 14l-2 5-4 3',
@@ -118,8 +120,8 @@ const pad=n=>String(n).padStart(2,'0');
 const taskNames=['book','pen','walk','moon'];
 function checks(d){return state.checks[d]||[false,false,false,false]}
 function checklist(){
- const a=lesson(day),m=day<3?10:day<6?15:20;
- const tasks=[[a[1],a[2]],[a[3],a[4]],['Take a '+m+'-minute walk','After a meal, head outside at an easy pace.'],['Wind down for bed','Put your phone away 30 minutes before sleep.']];
+ const a=lesson(day),m=walkMinutes(day);
+ const tasks=[[a[1],a[2]],[a[3],a[4]],['Take a '+m+'-minute walk','After a meal, walk at an easy pace. Indoors counts too.'],['Wind down for bed','Put your phone away 30 minutes before sleep.']];
  const count=checks(day).filter(Boolean).length;
  return `<div class="row"><h2>${day===today()?'Today’s checklist':'Day '+(day%7+1)+' checklist'}</h2><span class="count" aria-live="polite">${count} of 4 done</span></div>
  <div class="track"><div style="width:${count*25}%"></div></div>
@@ -276,6 +278,139 @@ main.addEventListener('click',e=>{
  if(a.remove){delete state.testLog[a.remove];save();plan()}
 })
 
+// Wellbeing is keyed by local calendar date. Study rescheduling leaves these records in place.
+const health=state.wellbeing??={days:{},wake:'08:30',first:dateNum()};
+const wellDay=(n=dateNum())=>health.days[n]??{};
+const logDay=()=>health.days[dateNum()]??={};
+const stageFor=n=>Math.min(3,Math.max(0,Math.floor((n-health.first)/7)));
+const walkMinutes=d=>wellDay(state.start+d).easy?5:[10,15,20,25][stageFor(state.start+d)];
+const wellnessNames=['walk','bed','focus','reset','strength'];
+const strengthDay=n=>stageFor(n)>0&&[1,4].includes((n-health.first)%7)&&!wellDay(n).easy;
+function done(n,key){
+ const d=n-state.start;
+ if((key==='walk'||key==='bed')&&d>=0&&d<total()&&state.checks[d])return !!checks(d)[key==='walk'?2:3];
+ return !!wellDay(n)[key]
+}
+function tickWell(k,val){
+ logDay()[k]=val;
+ const d=dateNum()-state.start;
+ if((k==='walk'||k==='bed')&&d>=0&&d<total()){
+  const v=checks(d);v[k==='walk'?2:3]=val;state.checks[d]=v
+ }
+ save()
+}
+function clockTime(n){
+ const m=(n+1440)%1440;
+ return ((Math.floor(m/60)+11)%12+1)+':'+pad(m%60)+(m>=720?' pm':' am')
+}
+function sleepTimes(){
+ const [h,m]=health.wake.split(':').map(Number),wake=h*60+m;
+ return `<div class="nightTimes"><span>Phone away<b>${clockTime(wake-570)}</b></span><span>Lights out<b>${clockTime(wake-540)}</b></span><span>Wake up<b>${clockTime(wake)}</b></span></div>`
+}
+function wellRow(k,title,info,v=0){
+ return `<label class="task"><span class="tile v${v}">${icon(({walk:'walk',strength:'strength',reset:'leaf',focus:'book',bed:'moon'})[k])}</span><span><b>${title}</b><small>${info}</small></span><input type="checkbox" data-habit="${k}" ${done(dateNum(),k)?'checked':''}></label>`
+}
+function recentWeek(){
+ const days=Array.from({length:7},(_,i)=>dateNum()-6+i);
+ const active=days.filter(n=>wellnessNames.some(k=>done(n,k))).length;
+ return `<div class="row"><h2>Last seven days</h2><span class="count">${active} active</span></div>
+ <div class="spark">${days.map(n=>{
+ const count=wellnessNames.filter(k=>done(n,k)).length;
+ return `<div class="${n===dateNum()?'thisDay':''}"><small>${new Date(n*DAY).toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'})}</small><b class="${count?'marked':''}" aria-label="${dateLabel(n)} · ${count} completed">${count||'–'}</b></div>`}).join('')}</div>
+ <p>Each number is a count of habits you completed. A single check counts as an active day.</p>`
+}
+const senses=[
+ ['5 things you see','Look away from the screen. Name five shapes or colours around you.'],
+ ['4 things you feel','Notice four points of contact, like your feet on the floor or a sleeve on your wrist.'],
+ ['3 sounds you hear','Listen for three sounds. Try one close by and one farther away.'],
+ ['2 scents you notice','Notice two scents or think of two familiar smells.'],
+ ['1 taste you notice','Notice a taste or take a small sip of water.']
+];
+let sense=-1;
+function sensePanel(){
+ if(sense<0)return `<p>Mind bhatak raha hai? Pause the lecture and bring your attention back to the room.</p><button class="outline" data-well="begin">${icon('leaf')} Start 5–4–3–2–1</button>`;
+ if(sense===5)return `<p role="status">Done. Pick one small next step, like reading the next two lines of NCERT.</p><div class="flex"><a href="#today" class="button primary">Back to study</a><button class="text" data-well="begin">Repeat</button></div>`;
+ return `<div class="senseStep" aria-live="polite"><small>Step ${sense+1} of 5</small><h3>${senses[sense][0]}</h3><p>${senses[sense][1]}</p></div><div class="flex"><button class="primary" data-well="continue">${sense===4?'Finish':'Next sense'}</button><button class="text" data-well="exit">Stop</button></div>`
+}
+function dayHabits(){
+ const n=dateNum(),light=wellDay().easy,strength=strengthDay(n);
+ return light?['walk','reset']:['walk',...(strength?['strength']:[]),'focus','reset','bed']
+}
+function wellStatus(){
+ const habits=dayHabits(),count=habits.filter(k=>done(dateNum(),k)).length;
+ return `<span>${count} of ${habits.length} done</span><div class="track"><div style="width:${100*count/habits.length}%"></div></div>`
+}
+function updateWellStatus(){
+ document.querySelector('#wellStatus').innerHTML=wellStatus();
+ document.querySelector('#recentWeek').innerHTML=recentWeek();
+}
+function wellbeing(){
+ const n=dateNum(),w=stageFor(n),easy=wellDay().easy,train=strengthDay(n),reps=[5,5,6,8][w];
+ const title=train?'Strength day':'Easy movement';
+ main.innerHTML=`<div id="well">
+ <section class="hero morning">
+ <div class="eyebrow">${dateLabel(n,true)} <i></i> ${easy?'Light day':title}</div>
+ <h1>Body &amp; mind</h1>
+ <div class="meta">${easy?'A short walk and a moment to reset.':'One small habit at a time.'}</div>
+ <div id="wellStatus" role="status">${wellStatus()}</div>
+ <button class="outline" data-well="light" aria-pressed="${!!easy}">${icon('leaf')} ${easy?'Show full day':'Try a lighter day'}</button></section>
+ <div class="wellGrid">
+ <section class="panel">
+ <div class="row"><h2>Move your body</h2><span class="count">${train?'Walk + strength':'Walk'}</span></div>
+ ${wellRow('walk','Walk for '+walkMinutes(n-state.start)+' minutes',easy?'A slow walk indoors counts. Rest if you need to.':'After a meal, go at a pace where you can talk. Two shorter walks count too.',2)}
+ ${train?wellRow('strength','Try one gentle round','Do up to '+reps+' of each move below. Rest between moves. Skip any that hurt.'):''}
+ <details ${train?'open':''}><summary>Home strength routine</summary>
+ <p>Walk gently to warm up. Use a stable chair without wheels against a wall. Start with one round of up to ${reps} each.</p>
+ <ol><li><b>Chair stands.</b> Feet flat, lean forward a little, stand up slowly and sit back down with control. Use your hands if needed.</li>
+ <li><b>Wall push-ups.</b> Place hands against a wall at chest height. Keep your body straight, slowly bend your elbows and press back.</li>
+ <li><b>Calf raises.</b> Hold the chair back for balance. Lift both heels slowly, pause and lower them.</li></ol>
+ <p>Keep breathing. Stop if you feel pain or dizziness. ${ext('https://www.nhs.uk/live-well/exercise/strength-exercises/','See NHS exercise pictures')}</p></details>
+ <details><summary>How to build up over four weeks</summary>
+ <p>These are optional goals. Stay with the shorter walk if that feels better.</p>
+ ${[10,15,20,25].map((m,i)=>`<div class="buildWeek ${i===w?'current':''}"><b>${i===3?'Week 4+':'Week '+(i+1)}</b><span>${m} min walk · ${i?'up to '+[0,5,6,8][i]+' reps':'no strength yet'}</span></div>`).join('')}
+ <p>From week two, try strength on days 2 and 5 each week. Other days are for gentle walking or rest. No catching up missed workouts.</p></details>
+ <details><summary>Food and study breaks</summary><p>Keep water near your desk. Pause between study blocks to stretch or move around. Eat regular meals. A simple option is dal, rice or roti, vegetables and curd, with fruit as a snack.</p></details>
+ </section>
+ <section class="panel"><div class="row"><h2>Clear your mind</h2><span class="count lavender">Focus</span></div>
+ ${!easy?wellRow('focus','Five minutes before gaming','Before your first match or reel, open the book. Read a paragraph and explain one idea in Hinglish.',1):''}
+ ${wellRow('reset',easy?'Notice three things around you':'Try a grounding exercise',easy?'Look up. Say one thing you see, hear and feel. That’s enough.':'Take your time. You can use the guided steps or practise away from the phone.')}
+ <div class="senseBox" id="senseBox">${sensePanel()}</div>
+ <details><summary>When thoughts keep looping</summary><p>Use paper. Write down what’s bothering you, one action you can take tomorrow and when you’ll do it. Then close the notebook.</p><p>If worry or trouble sleeping keeps affecting your day, talk with someone you trust, a counsellor or a doctor.</p></details>
+ <details><summary>Explore an interest without pressure</summary><p>Try a 30-second private explanation of a Biology diagram one day and a six-frame flipbook another day. Ask yourself which part you’d enjoy practising again without posting it.</p></details>
+ </section>
+ </div>
+ <div class="wellGrid">
+ <section class="panel"><h2>Sleep and screens</h2>
+ ${easy?'<p>Keep the evening gentle. The rest is optional today.</p>':wellRow('bed','Leave your phone away from bed','Finish the last match before your wind-down time. Put out tomorrow’s book.',3)}
+ <label class="wake">Choose a realistic wake time<input type="time" id="wake" value="${health.wake}"></label>
+ <div id="times">${sleepTimes()}</div>
+ <p>This allows nine hours for sleep. Start near your usual wake time, then adjust gradually. No alarm is set.</p>
+ <details><summary>Reduce scrolling and gaming gradually</summary><p>Start by finishing 30 minutes earlier than usual this week. Set an end alarm before you play, skip the next match when it rings and take a short walk. Gaming is part of your total screen time.</p>
+ <p>Use the last 30 minutes before bed for something off-screen. After a difficult night, protect sleep and choose a lighter day instead of cramming.</p></details>
+ </section>
+ <section class="panel" id="recentWeek">${recentWeek()}</section></div>
+ <div class="tip">Checks and wake time stay in this browser. Walking and bedtime are shared with Today. <a href="#today">Open today’s plan</a></div>
+ <details class="panel source"><summary>Guidance and sources</summary><p>${ext('https://www.nhs.uk/live-well/exercise/strength-exercises/','NHS strength exercises')} · ${ext('https://www.cdc.gov/healthy-weight-growth/physical-activity/getting-started.html','CDC on starting slowly')} · ${ext('https://www.cdc.gov/sleep/about/index.html','CDC sleep habits')} · ${ext('https://uhmeded.uhcw.nhs.uk/Portals/0/AssetUploads/PH%20EBook%20Final.pdf?ver=Xiyn8htVlGJmtpdfZVTyjg%3D%3D#page=31','NHS grounding guide')}</p></details>
+ </div>`;
+ document.querySelector('#well').onchange=e=>{
+  if(n!==dateNum())return wellbeing();
+  if(e.target.id==='wake'){
+   if(!e.target.value){e.target.value=health.wake;return}
+   health.wake=e.target.value;save();document.querySelector('#times').innerHTML=sleepTimes()
+  }
+  if(e.target.dataset.habit){tickWell(e.target.dataset.habit,e.target.checked);updateWellStatus()}
+ };
+ document.querySelector('#well').onclick=e=>{
+  const action=e.target.closest('button')?.dataset.well;if(!action)return;
+  if(n!==dateNum())return wellbeing();
+  if(action==='light'){logDay().easy=!easy;save();sense=-1;wellbeing();document.querySelector('[data-well="light"]').focus({preventScroll:true});return}
+  sense=action==='begin'?0:action==='exit'?-1:Math.min(5,sense+1);
+  if(sense===5){tickWell('reset',true);document.querySelector('[data-habit="reset"]').checked=true;updateWellStatus()}
+  const box=document.querySelector('#senseBox');box.innerHTML=sensePanel();
+  box.querySelector('button,a')?.focus({preventScroll:true})
+ }
+}
+
 function routine(){
  const parts=[
  ['Morning','Before opening a game or short videos, have breakfast and open NCERT. If you woke up late, start from here anyway.'],
@@ -286,7 +421,7 @@ function routine(){
  ['Free time','Keep a planned time for entertainment. Pick an end time before you start and avoid starting another match near it. Try ending 30 minutes earlier than usual.'],
  ['Before bed','Leave your phone away from bed for the last 30 minutes. Write down one thing you learned, one worry and your first task tomorrow. Aim for a regular wake time and enough sleep.']
  ];
- main.innerHTML=intro('Everyday habits','A flexible routine','Follow the order even when your day starts late.')+`<div class="grid"><section class="panel stack">${parts.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</section>
+ main.innerHTML=intro('Everyday habits','A flexible routine','Follow the order even when your day starts late.')+'<a class="button outline" href="#wellbeing">Open Body &amp; mind</a>'+`<div class="grid"><section class="panel stack">${parts.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</section>
  <aside class="stack"><section class="panel"><h2>On a difficult day</h2><p>Open the book for five minutes. Answer one question and count that as studying. Continue tomorrow without doubling your workload.</p></section>
  <section class="panel"><h2>Sunday check-in</h2><p>How many days did you study? What was the easiest moment to begin? Choose one change for the week ahead.</p><p>To move the schedule, open a day and choose “Set as today”. Your checkmarks stay in place. The exam target stays fixed, so moving the start can shorten the plan.</p></section>
  <section class="panel"><h2>Study offline</h2><p>Print the planner and try the quiz away from your phone.</p><p><a href="NEET-restart.pdf" download>Download the workbook</a></p></section></aside></div>`
@@ -306,9 +441,9 @@ function quiz(){
  main.innerHTML='<div class="quiz">'+s+'</div>'
 }
 function render(){
- const pages={today:dashboard,plan,quiz,routine,chapters,repeats};
+ const pages={today:dashboard,plan,quiz,routine,chapters,repeats,wellbeing};
  page=location.hash.slice(1);if(!Object.hasOwn(pages,page))page='today';
- document.querySelectorAll('nav a').forEach(el=>{if(el.hash==='#'+page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
+ document.querySelectorAll('nav a,.healthLink').forEach(el=>{if(el.hash==='#'+page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
  const anchor=chapter;pages[page]();if(page==='chapters'&&anchor){document.getElementById('chapter-'+anchor)?.scrollIntoView({block:'center'})}else if(page!=='repeats'||!main.querySelector('.drill[open]'))window.scrollTo(0,0)
 }
 function showDay(d){
@@ -316,7 +451,9 @@ function showDay(d){
 }
 main.addEventListener('change',e=>{
  const i=e.target.dataset.check;if(i==null)return;
- const v=checks(day);v[i]=e.target.checked;state.checks[day]=v;save();
+ const v=checks(day);v[i]=e.target.checked;state.checks[day]=v;
+ if(day===today()&&state.start+day===dateNum()&&+i>=2)logDay()[+i===2?'walk':'bed']=v[i];
+ save();
  document.querySelector('#tasks').innerHTML=checklist();
  document.querySelector('.week').innerHTML=weekPanel();
  document.querySelector('[data-check="'+i+'"]').focus({preventScroll:true})

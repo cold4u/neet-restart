@@ -133,3 +133,62 @@ nav a[aria-current]{background:var(--soft)}nav [aria-current]:after{display:none
 .eyebrow{letter-spacing:1px;gap:8px}
 }
 @media(max-width:395px){.filters button{font-size:.875rem;padding:8px}.panel{padding:16px 12px}.filters{gap:5px}}
+
+.healthLink{color:var(--green);background:#e3f4ed;border-color:#c2e5d8}
+.healthLink[aria-current],.healthLink:hover{color:white;background:var(--green);text-decoration:none}
+.morning{background-image:url(morning.svg);background-color:#fff2dd;min-height:273px;padding-block:28px;align-items:flex-start}
+.morning h1{font-size:clamp(2.45rem,4.2vw,3.55rem)}
+.morning button{border-color:#e4d5c5;background:#ffffffd4;color:#254b44}
+.morning button[aria-pressed=true]{background:#146a5b;color:white}
+#wellStatus{display:flex;align-items:center;gap:12px;width:min(290px,100%);font-size:.95rem;font-weight:600;margin:15px 0 18px}
+#wellStatus .track{flex:1;background:#e8dac7;margin:0;height:8px}
+.wellGrid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start;margin:22px 0}
+#well .panel>p,#well details p,#well li{margin:12px 0 0}
+#well .task{padding-block:18px}
+#well ol{padding-left:24px;color:#42595a;font-size:1rem}
+#well summary{line-height:1.55}
+#well .task+details,#well .senseBox+details{border-top:1px solid var(--line)}
+#well .source{margin-top:20px}
+.senseBox{padding:16px 20px;background:#eff7f5;border-radius:15px;margin:0 0 15px}
+.senseBox p{color:#345651;margin:0 0 13px}
+.senseBox small{color:var(--green);font-size:.92rem;font-weight:600}
+.senseBox h3{margin:4px 0}
+.senseBox .flex{gap:18px}
+.lavender{background:#f0ecfc;color:#674ba5}
+.wake,.buildWeek{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:14px 0;color:#364d4b}
+.buildWeek{margin:9px 0;padding:9px 12px;border-radius:10px;background:#f3f7f7;font-size:.94rem}
+.buildWeek.current{background:var(--soft);color:var(--green)}
+.wake{font-size:1rem;font-weight:600}
+#wake{display:block;appearance:auto;width:132px;max-width:46%;height:43px;padding:4px 8px;font:inherit;font-size:1rem;border:1px solid #b2c7c2;border-radius:10px;color:var(--ink)}
+.nightTimes,.spark{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);margin:17px 0}
+.nightTimes span,.spark div{color:#526769;text-align:center;font-size:.9rem;background:#f1f5f7;padding:12px 2px;border-radius:12px}
+.nightTimes b,.spark b{display:block;font-size:1.04rem;letter-spacing:-.2px;color:var(--ink);margin-top:5px}
+.spark{grid-template-columns:repeat(7,1fr);margin:24px 0 12px}
+.spark div{background:#f5f8f7}
+.spark b{background:white;border-radius:50%;line-height:34px;width:34px;margin:9px auto 0;font-size:1rem;color:#6d8482}
+.spark small{font-size:.86rem}
+.spark .marked{color:white;background:#086a59}
+.spark .thisDay{background:#e1f3ed;box-shadow:inset 0 0 0 1px #abd9c8}
+#well .tip{font-size:.94rem}
+@media(max-width:930px){
+ .morning:before{background:linear-gradient(90deg,#fff2dd 0%,#fff2ddde 34%,transparent 70%)}
+ .wellGrid{gap:14px}.spark{gap:3px}.spark b{width:29px;line-height:29px}
+}
+@media(max-width:760px){
+ .morning{padding:23px 20px 116px}
+ .morning:before{background:linear-gradient(180deg,#fff2dd 0%,#fff2dd calc(100% - 180px),transparent calc(100% - 95px)),linear-gradient(90deg,#fff2dd60,transparent 54%)}
+ .morning h1{font-size:2.3rem}
+ .morning .eyebrow{font-size:.77rem}
+ .wellGrid{grid-template-columns:1fr;margin:14px 0}
+ .healthLink{font-size:.9rem;min-height:38px;padding:0 11px;gap:5px}
+ .healthLink svg{width:18px}
+ .nightTimes span{font-size:.83rem}.nightTimes b{font-size:.98rem}
+}
+@media(max-width:395px){
+ .healthLink{font-size:.84rem;padding:0 9px}
+ .brand{font-size:1.04rem}.brand img{margin-right:1px}
+ .buildWeek{font-size:.9rem}.spark small{font-size:.78rem}
+ .morning .eyebrow{font-size:.72rem}
+}
+@media(max-width:355px){.healthLink svg{display:none}.brand img{width:27px}.morning{padding-inline:12px}.wellGrid .count{font-size:.76rem}.wellGrid h2{font-size:1.125rem}}
+
