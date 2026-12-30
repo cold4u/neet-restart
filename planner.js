@@ -15,8 +15,82 @@ function memory(){document.querySelector('#stored').textContent='Storage unavail
 try{Object.assign(state,JSON.parse(localStorage.getItem(key)||'{}'))}catch{memory()}
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{memory()}}
 save();
-const today=()=>Math.min(118,Math.max(0,dateNum()-state.start));
+const DAY=86400000, target=()=>Date.parse(state.exam||'2027-05-02')/DAY;
+const total=()=>Math.max(1,target()-state.start);
+const today=()=>Math.min(total()-1,Math.max(0,dateNum()-state.start));
+const dateLabel=(n,long=false)=>new Date(n*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:long?'numeric':undefined,timeZone:'UTC'});
+const subjects={b:'Biology',c:'Chemistry',p:'Physics'};
+state.drill??={};state.reviewed??={};state.testLog??={};
 let day=today(), page='',q=state.answers.length;
+const minutes=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'');
+const base='https://lumineet.com/past-papers/neet/';
+const ext=(url,text)=>`<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+const ref=([y,n])=>ext(base+y+'#q-'+n,y+' · Q'+n);
+const sample=id=>courses[id][2].slice().reverse();
+const yearsIn=refs=>new Set(refs.map(r=>r[0])).size;
+const questionsSince=(id,y)=>courses[id][2].filter(x=>x[0]>=y).length;
+const weeksData=[
+['Cell biology',15,'b2:Cell theory|Two cell types|Plant and animal cells|Cell membranes|Cell organelles|Inside the cell','',''],
+['Division and molecules',75,'b11:Cell cycle and DNA content|Stages of mitosis|Meiosis I vs II|b8:Carbs and lipids|Proteins and nucleic acids|Enzymes and cofactors','c13:Moles from mass|Counting particles|Limiting reactants','p7:SI and conversions|Dimensions|Relative errors'],
+['Health and reproduction',120,'b5:Pathogens and diseases|Immunity and antibodies|b4:Reproductive systems|Gamete formation|Menstrual cycle|Fertilisation to birth','c14:Atomic models|Orbitals|Quantum numbers|c17:Periodic table|Atomic radii|Ionisation trends','p18:Signs and units|Speed vs velocity|Position graphs|Acceleration|Velocity graphs|Motion equations'],
+['Flowers and reproduction',150,'b23:Reproductive health|b6:Anther and pollen|Ovule and embryo sac|Pollination|Double fertilisation|Seed and fruit','c5:Lewis structures|Ionic bonding|VSEPR shapes|Hybridisation|Bond order|Hydrogen bonds','p10:Vectors and forces|Free-body diagrams|Newton’s laws|Impulse|Friction|Equilibrium'],
+['Inheritance',180,'b3:Mendel’s crosses|Dihybrid ratios|ABO and codominance|Linkage and sex linkage|Pedigrees and trisomies|b0:DNA structure','c19:Oxidation numbers|Redox balance|c0:Heat and work|First law|Enthalpy and Hess|Entropy and Gibbs','p12:Work and signs|Kinetic energy|Work-energy theorem|Potential energy|Conservation|Power'],
+['Molecular genetics',195,'b0:Genetic material evidence|DNA replication|Transcription|Genetic code|Translation and lac operon|Genome and fingerprints','c4:Equilibrium constants|Reaction quotient|Le Chatelier|Acids and bases|pH and buffers|Solubility product','p19:Coulomb force|Electric field|Superposition|Electric dipole|Flux|Gauss law'],
+['Biotechnology',210,'b1:Restriction enzymes|Vectors and ori|PCR and gels|Bioreactors|b20:Bt crops and RNAi|Insulin and diagnostics','c6:Nomenclature|Isomers|Bond cleavage|Inductive effect|Resonance|Intermediates','p4:Potential|Potential energy|Equipotentials|Capacitance|Capacitor networks|Stored energy'],
+['Evolution and ecology',225,'b10:Evolution evidence|Selection and drift|Hardy–Weinberg|b9:Population attributes|Growth curves|Species interactions','c3:Alkanes|Alkenes|Addition rules|Alkynes|Benzene|Substitution','p0:Ohm’s law|Resistance|Series and parallel|Cells and EMF|Kirchhoff rules|Wheatstone bridge'],
+['Ecosystems and microbes',240,'b22:Productivity|Energy and pyramids|b19:Species diversity|Conservation|b26:Microbial products|Microbes and waste','c2:Carbonyl structure|Aldehydes vs ketones|Addition reactions|Named reactions|Carboxylic acids|Acidity order','p2:Energy bands|Semiconductors|Diode bias|Rectifiers|Zener diode|Logic circuits'],
+['Diversity',240,'b17:Five kingdoms|Viruses and viroids|b12:Algae and bryophytes|Vascular plant groups|b7:Symmetry and coelom|Non-chordates','c7:Electronic structure|Oxidation states|Magnetic moment|Colour and trends|Lanthanides|Actinides','p6:Photoelectric effect|Work function|Stopping potential|Matter waves|p9:Displacement current|EM spectrum'],
+['Animals and hormones',240,'b7:Chordate traits|Vertebrate classes|b14:Animal tissues|Frog anatomy|b15:Endocrine glands|Hormone disorders','c1:Ligands|Oxidation numbers|Naming complexes|Isomerism|Valence bond theory|Crystal field splitting','p1:Mirror signs|Refraction|Total reflection|Thin lens formula|Lens power|Optical instruments'],
+['Plant structure and circulation',255,'b13:Root, stem and leaf|Flower and fruit|Families and floral formulae|b25:Tissues and sections|b21:Blood and clotting|Heart and cardiac cycle','c8:Rate laws|Order|Zero order|First order|Half-life|Arrhenius plots','p20:Huygens principle|Interference|Fringe width|Diffraction|Polarisation|Malus’s law'],
+['Plant physiology',255,'b16:Pigments and light reactions|Calvin cycle|C4 and photorespiration|b18:Growth curves|Differentiation|Plant hormones','c16:Carbohydrates|Amino acids|Proteins|Enzymes|Vitamins|DNA vs RNA','p17:Ideal gas law|Kinetic pressure|RMS speed|Degrees of freedom|Equipartition|Mean free path']
+];
+function parseTrack(s){
+ let id;
+ return s?s.split('|').map(t=>{if(t.includes(':'))[id,t]=t.split(':');return {id,t}}):[]
+}
+const tracks=weeksData.map(w=>w.slice(2).map(parseTrack));
+const assigned={};
+tracks.forEach((week,w)=>week.forEach((list,j)=>list.forEach(({id},i)=>{
+ (assigned[id]??=[]).push(w*7+(w===1&&j?i*2+j-1:i))
+})));
+const foundation=['b2','b11','c13','c14','c17','c19','c6','p7','p18','p10','p12','p19'];
+const mockThemes=['Genetics and cells','Health and reproduction','Ecology and diversity','Plant and animal systems'];
+const revision=[
+ ['b0','c5','p0'],['b3','c1','p7'],['b11','c13','p2'],['b1','c7','p6'],
+ ['b4','c14','p10'],['b5','c0','p9'],['b6','c8','p1'],['b23','c16','p12'],
+ ['b7','c4','p19'],['b9','c2','p4'],['b22','c6','p20'],['b12','c3','p17'],
+ ['b15','c1','p0'],['b16','c7','p2'],['b13','c5','p6'],['b21','c8','p7']
+];
+function entries(d){
+ if(total()-d<=4&&total()>7)return [];
+ const w=Math.floor(d/7),i=d%7;
+ if(i===6)return [];
+ if(w<13)return tracks[w].map((list,j)=>w===1&&j?(i%2===j-1?list[Math.floor(i/2)]:null):list[i]).filter(Boolean);
+ if(i<2)return [];
+ return revision[((w-13)%4)*4+i-2].map(id=>({id,t:courses[id][0]}))
+}
+const finalFour=[
+ ['Biology diagrams','Revisit DNA, cell division, the heart and embryo sac. Label each without notes.','Check 15 old errors','Choose ten Biology errors and five from the other subjects. Stop after review.',150],
+ ['Formula review','Spend 45 minutes on Biology tables and diagrams.','Two short sets','Redo five missed Chemistry questions and five Physics numericals. Check units.',120],
+ ['Recall and logistics','Use familiar NCERT pages. Explain five facts aloud. Skip new chapters.','Check official instructions','Check the admit card, test location, reporting time and items required by NTA.',75],
+ ['Rest and prepare','Read your short recall sheet once. Avoid a last-minute mock.','Prepare for tomorrow','Check your bag and route against the admit card. Wind down at your usual time.',30]
+];
+const fullName=id=>subjects[id[0]]+' · Class '+courses[id][1]+' · '+courses[id][0];
+function lesson(d){
+ const w=Math.floor(d/7),i=d%7,remaining=total()-d;
+ if(remaining<=4&&total()>7){const a=finalFour[4-remaining];return [a[0],...a]}
+ if(!w)return first[i];
+ if(i===6)return ['Weekly review','Try a mixed set','Set '+(w===1?10:w<4?20:40)+' questions from this week. Choose at least half from Biology.','Check your errors','Redo two guesses and check official notices. Leave time to rest.',w===1?40:90];
+ if(w>=13){
+ if(!i)return ['Timed paper','Practise one full paper','Use the current NTA timing. Try a paper you have not solved. If the exam is less than a week away, review a prior mock instead.','Log your score','Use the official key and scoring rules for that year. Flag guesses for tomorrow.',remaining<7?90:210];
+ if(i===1)return ['Mock review','Recover Biology marks','Look up each wrong or guessed Biology answer in NCERT.','Redo calculations','Redo missed Physics and Chemistry questions. Note formula, concept or time errors.',180];
+ const [b,c,p]=entries(d);
+ return [b.t,fullName(b.id),'Draw a diagram, recall five facts and solve 25 Biology questions.',c.t+' • '+p.t,'Redo 10 questions per subject. Review all guesses.',210]
+ }
+ const [b,...others]=entries(d),n=weeksData[w][1],amount=w===1?5:w<=3?10:w<7?15:25;
+ return [b.t,fullName(b.id),b.t+'. Read NCERT, recall three points and try '+amount+' questions.',others.length===1?fullName(others[0].id):'Chemistry + Physics',others.map(x=>fullName(x.id)+' — '+x.t).join(' • ')+'. Solve '+(w<=2?2:w<7?5:10)+' per subject.',n]
+}
+
 const first=[
  ['Cell theory','Read about cell theory','Open NCERT sections 8.1 and 8.2. Read for 10 minutes.','Recall three ideas','Close the book. What is a cell? Who proposed cell theory? What did Virchow add?',15],
  ['Two cell types','Compare the two cell types','Read about prokaryotic and eukaryotic cells.','Make a small table','Write two differences from memory, then check them.',20],
@@ -26,37 +100,6 @@ const first=[
  ['Inside the cell','Study the structures','Review mitochondria, plastids, ribosomes and the nucleus.','Test your recall','Redraw a mitochondrion and label its folds.',60],
  ['Cell biology quiz','Take the 10-question quiz','Close your book and try the quiz in 15 minutes.','Review the answers','Check every guess and mistake against NCERT.',30]
 ];
-const weeks=[
- ['Cells and their functions',0,'Cell theory, cell types and organelles','Next week','Next week'],
- ['Cell division and biomolecules',75,'Cell cycle|Mitosis|Meiosis|Carbohydrates and lipids|Proteins and enzymes|Nucleic acids','Mole concept','Units and dimensions'],
- ['Human reproduction',120,'Reproductive systems|Gamete formation|Menstrual cycle|Fertilisation|Development|Reproductive health','Atomic structure','Motion graphs'],
- ['Reproduction and ecology',150,'Flowers|Pollination|Double fertilisation|Populations|Ecosystems|Biodiversity','Periodic trends','Motion in a straight line'],
- ['Human physiology I',180,'Breathing|Gas transport|Blood|Heart|Circulation|Excretion','Chemical bonding','Forces and motion'],
- ['Human physiology II',195,'Muscles|Skeleton|Neurons|Nerve impulses|Hormones|Endocrine glands','Redox reactions','Work and energy'],
- ['Health and microbes',210,'Pathogens|Immunity|Vaccination|Human health|Microbes in food|Microbes in industry','Mole calculations','Power and energy'],
- ['Genetics',240,'Mendel’s laws|Dihybrid crosses|Inheritance patterns|Chromosomes|Pedigrees|Genetic disorders','Organic chemistry basics','Electric charges and fields'],
- ['DNA and evolution',240,'DNA structure|Replication|Transcription|Translation|Natural selection|Evolution','Hydrocarbons','Electric potential'],
- ['Biotechnology',240,'Enzymes|Vectors|DNA isolation|PCR|Bioreactors|Applications','Organic reactions','Current electricity'],
- ['Plant physiology',240,'Light reactions|Carbon fixation|Plant respiration|Glycolysis|Growth|Plant hormones','Coordination compounds','Dual nature'],
- ['Diversity',255,'Classification|Microbes and fungi|Plant groups|Invertebrates|Vertebrates|Animal diversity','Chemical kinetics','Atoms and nuclei'],
- ['Structure and function',270,'Roots and stems|Leaves|Floral features|Plant anatomy|Animal tissues|Frog anatomy','Bonding and kinetics','Electronic devices'],
- ['First timed paper',240,'Timed mock|Review mistakes|Cell revision|Physiology revision|Genetics revision|Repeat missed questions','Revisit weak topics','Check formula recall'],
- ['Review and repair',240,'Timed mock|Review mistakes|Reproduction revision|Ecology revision|Diversity revision|Repeat missed questions','Practise calculations','Redo missed numericals'],
- ['Exam practice',240,'Timed mock|Review mistakes|Plant revision|Biotechnology revision|Mixed practice|Review guesses','Revise reactions','Revise key formulas'],
- ['Final revision',240,'Timed mock|Review mistakes|Diagrams|Weak topics|Short mixed set|Light revision','Review errors','Review errors']
-];
-const minutes=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'');
-function lesson(d){
- const w=Math.floor(d/7),i=d%7,[theme,n,b,c,p]=weeks[w];
- if(!w)return first[i];
- if(i===6)return ['Weekly review','Try a mixed set','Use topics from this week. Start with 10 questions and build toward 30.','Redo your errors','Rework two misses and check the official NEET notices.',Math.min(n,90)];
- const topic=b.split('|')[i];
- if(w>=13){
- if(i===0)return [topic,'Sit a full practice paper','Follow the latest official timing. Take a proper break afterwards.','Record the result','Note correct, wrong and skipped answers. Review tomorrow.',n];
- return [topic,'Work through your notes','Begin with '+topic.toLowerCase()+'. Mark guesses and solve missed questions again.','Check Chemistry and Physics',c+' in Chemistry. '+p+' in Physics. Take breaks between subjects.',n];
- }
- return [topic,'Biology practice','Study '+topic.toLowerCase()+'. Close NCERT, recall three points and solve five questions.',w===1?(i%2?'Physics':'Chemistry')+' practice':'Chemistry and Physics',w===1?(i%2?p:c)+'. Try one worked example and two questions.':'Study '+c.toLowerCase()+' and '+p.toLowerCase()+'. Try two problems per subject.',n];
-}
 const questions=
 [["Which statement reflects Virchow’s contribution to cell theory?", "Only plants have cells.", "Cells arise from existing cells.", "All cells have a nucleus.", "Organelles form spontaneously."], ["Which feature distinguishes a typical bacterial cell from a plant cell?", "It has a cell wall.", "It contains DNA.", "It lacks a membrane-bound nucleus.", "It contains ribosomes."], ["Which structure is present in a typical leaf cell but absent in an animal cell?", "Cellulose cell wall", "Plasma membrane", "Mitochondrion", "Nucleus"], ["A cell is placed in a hypotonic solution. Which way does water move overall?", "Out of the cell", "Only along the membrane", "There is no net movement.", "Into the cell"], ["What gives the rough endoplasmic reticulum its appearance?", "Starch grains", "Attached ribosomes", "DNA fibres", "Cristae"], ["Which organelle modifies and packages proteins received from the ER?", "Nucleolus", "Mitochondrion", "Golgi apparatus", "Chloroplast"], ["Which compartment contains enzymes for intracellular digestion?", "Lysosome", "Ribosome", "Centriole", "Nucleolus"], ["Cristae are folds in which membrane?", "Outer nuclear membrane", "Cell membrane", "Outer mitochondrial membrane", "Inner mitochondrial membrane"], ["A granum inside a chloroplast is a stack of which structures?", "Ribosomes", "Thylakoids", "Cristae", "Chromosomes"], ["Which structure directly assembles amino acids into a polypeptide?", "Golgi apparatus", "Lysosome", "Ribosome", "Cell wall"]];
 const correct=[1,2,0,3,1,2,0,3,1,2], why=[
@@ -82,14 +125,14 @@ function checklist(){
  <div class="track"><div style="width:${count*25}%"></div></div>
  ${tasks.map(([title,info],i)=>`<label class="task"><span class="tile v${i}">${icon(taskNames[i])}</span><span><b>${title}</b><small>${info}</small></span><input type="checkbox" data-check="${i}" ${checks(day)[i]?'checked':''}></label>`).join('')}
  ${day===6?'<a class="primary" href="#quiz">Open cell quiz</a>':''}
- <div class="tip">${count===4?'All four done. Set out the next page and take a break.':'Short on energy? Read one paragraph and answer one question. <button class="text" data-do="short">Try 5 minutes</button>'}</div>`
+ <div class="tip">${count===4?'All four done. Set out the next page and take a break.':'Mind bhatak raha hai? Read one paragraph. Say one fact aloud. <button class="text" data-do="short">Try 5 minutes</button>'}</div>`
 }
 function weekPanel(){
  let w=Math.floor(day/7);
  return `<div class="row"><h2>Week ${w+1}</h2><div class="flex">
  <button class="circle" data-day="${(w-1)*7}" aria-label="Previous week" ${!w?'disabled':''}>${icon('prev')}</button>
- <button class="circle" data-day="${(w+1)*7}" aria-label="Next week" ${w===16?'disabled':''}>${icon('next')}</button></div></div>
- ${Array.from({length:7},(_,i)=>{
+ <button class="circle" data-day="${(w+1)*7}" aria-label="Next week" ${(w+1)*7>=total()?'disabled':''}>${icon('next')}</button></div></div>
+ ${Array.from({length:Math.min(7,total()-w*7)},(_,i)=>{
  let d=w*7+i,a=lesson(d),done=checks(d).every(Boolean);
  return `<button data-day="${d}" ${d===day?'aria-current="step"':''} class="day ${done?'done':''}"><span class="num">${done?icon('check'):i+1}</span>${a[0]}<small>${minutes(a[5])}</small></button>`}).join('')}
  ${day!==today()?'<div class="tip"><button class="text" data-do="back">Back to today</button><button class="text" data-do="set">Set as today</button></div>':''}`
@@ -97,12 +140,13 @@ function weekPanel(){
 function dashboard(){
  const a=lesson(day);
  main.innerHTML=`<section class="hero">
- <div class="eyebrow">Week ${Math.floor(day/7)+1} <i></i> Day ${1+day%7}</div>
+ <div class="eyebrow">Week ${Math.floor(day/7)+1} <i></i> Day ${1+day%7} <i></i> ${dateLabel(state.start+day)}</div>
  <h1 class="${a[0].length>17?'long':''}">${a[0]}</h1>
  <div class="meta">${icon('book')}${day<7?'Biology <i></i> Class 11 <i></i> Chapter 8':'Daily goal <i></i> '+minutes(a[5])+' <i></i> '+(day===today()?'Today':'Preview')}</div>
  <div class="timer" id="controls"></div></section>
  <div class="grid"><section id="tasks" class="panel">${checklist()}</section>
  <aside class="panel week">${weekPanel()}</aside></div>
+ ${dailyLinks()}
  ${day>=7?'<div class="tip">Use 25-minute blocks with short breaks. Your timer runs one block at a time. <a href="#plan">View study plan</a></div>':''}`;
  controls()
 }
@@ -122,22 +166,120 @@ setInterval(()=>{
  else{controls();document.querySelector('#controls').insertAdjacentHTML('afterend','<p role="status" id="finished">Block done. Take a short break.</p>')}
 },400);
 const intro=(k,title,sub)=>`<div class="sub"><div class="eyebrow">${k}</div><h1>${title}</h1><p>${sub}</p></div>`;
+const topicOrder=(a,b)=>yearsIn(drills[b][6])-yearsIn(drills[a][6])||drills[b][6].length-drills[a][6].length;
+const dlist=drills.map((_,i)=>i).sort(topicOrder);
+const subjectKeys=Object.keys(subjects);
+const choice=(choices,selected,attr)=>`<div class="filters">${Object.entries(choices).map(([k,label])=>`<button data-${attr}="${k}" aria-pressed="${selected===k}">${label}</button>`).join('')}</div>`;
+const chips=refs=>`<div class="refs">${refs.map(ref).join('')}</div>`;
+let sub='b',grade='all',tier='study',group='b',practice='all',opened=-1,chapter='';
+const annual=refs=>`<div class="annual">${Array.from({length:10},(_,i)=>`<div><small>${2017+i}</small><b>${refs.filter(([y])=>y===2017+i).length}</b></div>`).join('')}</div>`;
+function sources(){
+ return `<details class="panel source"><summary>How the ten papers were counted</summary>
+ <p>One paper per year, 2017–2026. I counted 1,875 question entries in Lumi’s tagged paper indexes. The totals include optional printed questions in 2021–24 and exclude five dropped questions. Only the June 2026 re-exam is counted.</p>
+ <p>The 81 chapter rows across the subject filters cover 1,733 entries. I set aside 142 entries from 14 older chapter tags outside this shortlist and split Thermodynamics by exam section. Class labels follow the usual NCERT sequence. Some units span classes, and the current syllabus can include parts of older chapters.</p>
+ <p>In each subject, chapters appear in order of total question count, with the 2024–26 total as a tiebreaker. This plan also keeps prerequisites and shorter scoring topics. “Leave for later” is a time trade-off, not a prediction that a chapter will be absent.</p>
+ <p>Repeated concepts are ranked by number of distinct papers, then total appearances. The solved drills are new examples for selected recurring concepts. Paper links open the original question entry in the index. Question numbering varies by booklet.</p>
+ <p>${ext(base+'method','Lumi tagging method')} · ${ext('https://neet.nta.nic.in/document/syllabus-for-neet-ug-2026-examination/','2026 NTA syllabus')} · ${ext('https://neet.nta.nic.in/','Check 2027 notices')}</p>
+ <div class="refs">${[178,180,180,180,200,199,199,200,180,179].map((n,i)=>ext(base+(2017+i),(2017+i)+' · '+n+' Q')).join('')}</div></details> 
+`
+}
+const chapKeys=Object.keys(courses).sort((a,b)=>courses[b][2].length-courses[a][2].length||questionsSince(b,2024)-questionsSince(a,2024));
+function chapters(){
+ const eligible=chapKeys.filter(id=>id[0]===sub&&(grade==='all'||(grade==='xi'?11:12)===courses[id][1]));
+ const active=eligible.filter(id=>assigned[id]);
+ const visible=eligible.filter(id=>!!assigned[id]===(tier==='study'));
+ const n=active.filter(id=>state.reviewed[id]).length;
+ main.innerHTML=intro('2017–2026 · Ten papers','Chapters to cover','Start with Biology. Open any chapter for the yearly counts, study days and past questions.')+
+ `<div class="stack"><section class="panel stack">${choice(subjects,sub,'subject')}
+ <div class="row flex">${choice({all:'Both classes',xi:'Class 11',xii:'Class 12'},grade,'grade')}
+ ${choice({study:'In the plan · '+active.length,skip:'Leave for later · '+(eligible.length-active.length)},tier,'tier')}</div>
+ <div class="row"><h2>${subjects[sub]} · ${grade==='all'?'11 & 12':grade==='xi'?'11':'12'}</h2><span class="count">${n} / ${active.length} revised</span></div>
+ <p>${tier==='study'?'Follow the week numbers for learning order. Foundation chapters help you handle later numericals and concepts.':'Defer these during your first pass. If a topic costs you marks in two mocks, move it into your next review block.'}</p>
+ <div class="chlist">${visible.map(id=>{
+ const [title,g,refs]=courses[id],list=assigned[id],slots=list?.filter(x=>x<total()&&entries(x).some(t=>t.id===id)),nt=questionsSince(id,2024);
+ const related=dlist.filter(i=>drills[i][0]===id);
+ return `<details id="chapter-${id}" ${id===chapter?'open':''}><summary><span><small>Class ${g} · ${list?'Week '+(1+Math.floor(list[0]/7))+(foundation.includes(id)?' · Foundation':''):'Extra time'}${state.reviewed[id]?' · Revised':''}</small><strong>${title}</strong></span><span class="freq">${refs.length} Q<small>${yearsIn(refs)} / 10 years</small></span></summary>
+ <p>${nt} questions in 2024–26. Counts below include printed optional questions.</p>${annual(refs)}
+ ${list?`<p><b>Study days</b></p><div class="refs">${slots.map(x=>`<button data-day="${x}">${dateLabel(state.start+x)} · ${entries(x).find(t=>t.id===id).t}</button>`).join('')||'Outside your current date range. Use a revision block.'}</div>`:`<p>${id==='p3'?'Rotation is frequent, but a full first pass needs more mechanics. Prioritise torque and standard moments after your core set.':id==='c10'?'Older p-block questions cover more detail than the current syllabus. Check the latest scope before studying.':'This chapter did not fit in the first pass. Try the newest question below before committing to a long lecture.'}</p>`}
+ <details><summary>Past questions · ${refs.length}</summary>${chips(sample(id))}</details>
+ <div class="flex">${related.length?`<button class="outline" data-open="${related[0]}">Try a related question</button>`:''}<button class="text" data-revise="${id}">${state.reviewed[id]?'Undo revision':'Mark revised'}</button></div></details>`
+ }).join('')||'<p>No chapters here. Select both classes to see more.</p>'}</div></section>${sources()}</div>`;
+ chapter=''
+}
+function card(i){
+ const [id,name,prompt,choices,answer,reason,refs]=drills[i],a=state.drill[i],marked=a!=null;
+ return `<details class="drill" id="drill-${i}" ${opened===i?'open':''}><summary><span><small>Class ${courses[id][1]} · ${courses[id][0]}</small><strong>${name} ${marked?a===answer?'✓':'· Retry':''}</strong></span><span class="freq">${yearsIn(refs)} / 10<small>${refs.length} questions</small></span></summary>
+ <h3>${prompt}</h3>${choices.map((v,k)=>`<button data-pick="${i}-${k}" class="answer ${marked?(k===answer?'ok':a===k?'no':''):''}" ${marked?'disabled':''}><b>${'ABCD'[k]}</b>${v}</button>`).join('')}
+ ${marked?`<div class="tip" role="status"><b>${a===answer?'Correct':'Answer · '+'ABCD'[answer]}</b>${reason}</div><button class="text" data-again="${i}">Retry this question</button>`:''}
+ <p>Same concept in past papers</p>${chips(refs)}</details>`
+}
+function repeats(){
+ const all=dlist.filter(i=>drills[i][0][0]===group);
+ const list=all.filter(i=>practice==='all'||(practice==='new'?state.drill[i]==null:state.drill[i]!=null&&state.drill[i]!==drills[i][4]));
+ main.innerHTML=intro('Previous year questions · 2017–2026','Repeated concepts','Try an original question, then open the linked PYQs. The count shows years the idea appeared, not identical wording.')+
+ `<div class="stack"><section class="panel stack">${choice(Object.fromEntries(subjectKeys.map(k=>[k,subjects[k]+' · '+drills.filter(x=>x[0][0]===k).length])),group,'group')}
+ <div class="flex row">${choice({all:'All',new:'Untried',wrong:'Mistakes'},practice,'practice')}<span class="count" id="score">${all.filter(i=>drills[i][4]===state.drill[i]).length} / ${all.length} correct</span></div>
+ <div class="chlist">${list.map(card).join('')||'<p>No questions in this filter. Choose All to practise again.</p>'}</div>
+ <a href="#quiz">Take the original 10-question cell quiz</a></section>${sources()}</div>`;
+ if(opened>=0){document.getElementById('drill-'+opened)?.scrollIntoView({block:'start'});opened=-1}
+}
 function plan(){
  const w=Math.floor(today()/7);
- main.innerHTML=intro('NEET UG 2027','17-week study plan','Start small. Increase your study time when the current week feels manageable.')+
- `<div class="grid"><div class="panel"><h2>Weekly chapters</h2>
- ${weeks.map(([title,m,b,c,p],i)=>`<details ${i===w?'open':''}><summary>Week ${i+1} · ${title}</summary>
- <p>${i?'Up to '+minutes(m)+' a day.':'15–60 minutes a day.'} ${i===1?'Try three 25-minute blocks. Use two for Biology, then alternate Chemistry and Physics.':i>1&&i<13?'Give Biology about half your time. Split the rest across Chemistry, Physics and review.':''}</p>
- <p>${b.split('|').join(' · ')}</p>${i?'<p><b>Chemistry</b> · '+c+'<br><b>Physics</b> · '+p+'</p>':''}
- <button class="outline" data-day="${i*7}">Open week ${i+1}</button></details>`).join('')}</div>
- <aside class="stack"><div class="panel"><h2>Planning for 350</h2><p>One possible split is 240 in Biology, 70 in Chemistry and 40 in Physics. Use your mock scores to choose what to revisit.</p><p>In the 2026 pattern, 92 correct, 18 wrong and 70 blank gives 350 marks. Check the 2027 bulletin for changes.</p></div>
- <div class="panel resources"><h2>Question practice</h2><p>Begin with five questions. Review guesses as well as mistakes. Retry them after two days and again after a week.</p>
- ${['biology/cell-the-unit-of-life','biology','chemistry','physics'].map((x,i)=>`<a target="_blank" rel="noopener" href="https://questions.examside.com/past-years/medical/neet/${x}">${['Cell biology','Biology','Chemistry','Physics'][i]} · ExamSIDE</a>`).join('')}</div>
- <div class="panel resources"><h2>Exam updates</h2><p>This is a suggested priority order. Dates and topics may change. Check each week for registration.</p><a href="https://neet.nta.nic.in/">NTA announcements</a><a href="https://neet.nta.nic.in/document/syllabus-for-neet-ug-2026-examination/">2026 syllabus</a><a href="https://cdnbbsr.s3waas.gov.in/s37bc1ec1d9c3426357e69acd5bf320061/uploads/2026/02/202602231394640855.pdf#page=26">2026 marking scheme</a></div></aside></div>`
+ main.innerHTML=intro('NEET UG 2027',total()+' study days',dateLabel(state.start,true)+' to '+dateLabel(target()-1,true)+' · Biology gets the largest study block.')+
+ `<div class="grid"><section class="panel"><h2>Daily schedule</h2>
+ ${Array.from({length:Math.ceil(total()/7)},(_,i)=>{
+ const len=Math.min(7,total()-i*7),start=state.start+i*7;
+ return `<details ${w===i?'open':''}><summary>Week ${i+1} · ${total()-i*7<=4?'Final revision':weeksData[i]?.[0]||mockThemes[(i-13)%4]}</summary>
+ <p>${dateLabel(start)} – ${dateLabel(start+len-1)}</p>${Array.from({length:len},(_,j)=>{
+ const n=i*7+j;
+ return `<button class="day" data-day="${n}" ${n===today()?'aria-current="step"':''}><span class="num">${j+1}</span>${lesson(n)[0]}<small>${minutes(lesson(n)[5])}</small></button>`}).join('')}</details>`
+ }).join('')}</section>
+ <aside class="stack"><section class="panel"><h2>Target date</h2><p>${dateLabel(target(),true)} · ${state.exam?'Your chosen date':'Planning estimate'}. Verify the official date with ${ext('https://neet.nta.nic.in/','NTA')}.</p>
+ <form id="dateform"><label>Exam date<input type="date" name="exam" value="${state.exam||'2027-05-02'}" min="${new Date((Math.max(dateNum(),state.start)+1)*DAY).toISOString().slice(0,10)}" max="2027-12-31" required></label><button class="outline">Update plan</button></form><p>The last four study days are reserved for revision. An earlier exam shortens the plan. A later one adds review days.</p></section>
+ <section class="panel"><h2>Keep it manageable</h2><p>Before the first game, do five minutes of NCERT. Say one fact in Hinglish. If your attention wanders, return to the last line you understood.</p><p>Daily times are goals. Split longer days into 25-minute blocks with breaks. Keep about 60% for Biology, then share the rest between Chemistry and Physics.</p><p><a href="#chapters">See your priority chapters</a> · <a href="#repeats">Try repeated concepts</a></p></section>
+ <section class="panel"><h2>Track your mocks</h2><p>350 is a working target. A possible split is 240 Biology, 70 Chemistry and 40 Physics. Check progress using full papers.</p>
+ <form id="mockform">${subjectKeys.map(k=>`<label>${subjects[k]}<input type="number" name="${k}" required min="-${k==='b'?90:45}" max="${k==='b'?360:180}"></label>`).join('')}<button class="outline">Save mock</button></form>
+ ${Object.entries(state.testLog).reverse().map(([id,s],j)=>`<p>${dateLabel(s.date)} · <b>${s.b+s.c+s.p} / 720</b> · Bio ${s.b}, Chem ${s.c}, Phy ${s.p} <button class="text" data-remove="${id}">Remove</button></p>`).join('')}</section>
+ <section class="panel resources"><h2>Practice material</h2>${Object.values(subjects).map(s=>ext('https://questions.examside.com/past-years/medical/neet/'+s.toLowerCase(),s+' · ExamSIDE')).join('')}<a href="NEET-restart.pdf" download>Original starter workbook</a><p>Use the online schedule for updated chapters. The starter PDF includes the earlier outline.</p></section></aside></div>`
 }
+function dailyLinks(){
+ const ids=entries(day).map(x=>x.id),i=dlist.find(k=>ids.includes(drills[k][0])&&state.drill[k]!==drills[k][4])??dlist.find(k=>ids.includes(drills[k][0]));
+ return `<div class="panel more"><h2>${ids.length?'Chapter practice':'Revision practice'}</h2><p>${day<3?'Before your first game, start with just five minutes. Read one paragraph and explain it aloud in Hinglish.':'Try a question before checking the solution. Write one line about each error and retry it in two days.'}</p>
+ <div class="refs">${ids.map(id=>`<button data-course="${id}">${fullName(id)}</button>`).join('')||'<a href="#chapters">Review chapter list</a>'}</div>
+ ${i!=null?`<button class="outline" data-open="${i}">Practise · ${drills[i][1]}</button>`:'<a href="#repeats">Review repeated concepts</a>'}
+ ${day>=91&&(day%7===0)&&total()-day>6?`<p>${ext(base+(2025-((Math.floor(day/7)-13)%9)),'Open indexed paper')} · <a href="#plan">Log a mock</a></p>`:''}</div>`
+}
+main.addEventListener('submit',e=>{
+ e.preventDefault();const f=new FormData(e.target);
+ if(e.target.id==='dateform'){state.exam=f.get('exam');day=today()}
+ if(e.target.id==='mockform')state.testLog[Date.now()]={date:dateNum(),b:+f.get('b'),c:+f.get('c'),p:+f.get('p')};
+ save();plan()
+});
+main.addEventListener('click',e=>{
+ const el=e.target.closest('button');if(!el)return;
+ const a=el.dataset;
+ if(a.subject){sub=a.subject;chapters()}
+ if(a.grade){grade=a.grade;chapters()}
+ if(a.tier){tier=a.tier;chapters()}
+ if(a.revise){chapter=a.revise;state.reviewed[chapter]=!state.reviewed[chapter];save();chapters();document.getElementById('chapter-'+a.revise).scrollIntoView({block:'center'})}
+ if(a.group){group=a.group;practice='all';repeats()}
+ if(a.practice){practice=a.practice;repeats()}
+ if(a.open!=null){opened=+a.open;group=drills[opened][0][0];practice='all';location.hash='repeats'}
+ if(a.course){chapter=a.course;sub=chapter[0];grade='all';tier='study';location.hash='chapters'}
+ if(a.pick||a.again!=null){
+ const [i,k]=(a.pick??a.again).split('-').map(Number);
+ if(a.pick)state.drill[i]=k;else delete state.drill[i];save();opened=i;
+ const old=document.getElementById('drill-'+i);old.outerHTML=card(i);opened=-1;
+ const all=dlist.filter(j=>drills[j][0][0]===group);
+ document.querySelector('#score').textContent=all.filter(j=>drills[j][4]===state.drill[j]).length+' / '+all.length+' correct'
+ }
+ if(a.remove){delete state.testLog[a.remove];save();plan()}
+})
+
 function routine(){
  const parts=[
  ['Morning','Before opening a game or short videos, have breakfast and open NCERT. If you woke up late, start from here anyway.'],
+ ['First seven days','Aim for five starts. End the last game 30 minutes earlier than usual. Keep short videos closed until after the first block. If a day goes badly, restart with five minutes.'],
  ['First study block','Read for five minutes. Close the book and explain one idea in your own words. If your mind wanders, touch the last line you remember and read the next sentence aloud.'],
  ['When a topic feels confusing','Try a short Hinglish lecture on that one idea. Pause after a few minutes and say it back. Write the key words in English as they appear in NCERT.'],
  ['After a meal','Walk for 10 minutes at a comfortable pace. Build up gradually. Keep meals and breaks regular.'],
@@ -146,7 +288,7 @@ function routine(){
  ];
  main.innerHTML=intro('Everyday habits','A flexible routine','Follow the order even when your day starts late.')+`<div class="grid"><section class="panel stack">${parts.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</section>
  <aside class="stack"><section class="panel"><h2>On a difficult day</h2><p>Open the book for five minutes. Answer one question and count that as studying. Continue tomorrow without doubling your workload.</p></section>
- <section class="panel"><h2>Sunday check-in</h2><p>How many days did you study? What was the easiest moment to begin? Choose one change for the week ahead.</p><p>To repeat a week, open it in Study plan, choose its first day and select “Set as today”. Your checkmarks will stay in place.</p></section>
+ <section class="panel"><h2>Sunday check-in</h2><p>How many days did you study? What was the easiest moment to begin? Choose one change for the week ahead.</p><p>To move the schedule, open a day and choose “Set as today”. Your checkmarks stay in place. The exam target stays fixed, so moving the start can shorten the plan.</p></section>
  <section class="panel"><h2>Study offline</h2><p>Print the planner and try the quiz away from your phone.</p><p><a href="NEET-restart.pdf" download>Download the workbook</a></p></section></aside></div>`
 }
 function quiz(){
@@ -164,10 +306,10 @@ function quiz(){
  main.innerHTML='<div class="quiz">'+s+'</div>'
 }
 function render(){
- const pages={today:dashboard,plan,quiz,routine};
+ const pages={today:dashboard,plan,quiz,routine,chapters,repeats};
  page=location.hash.slice(1);if(!Object.hasOwn(pages,page))page='today';
  document.querySelectorAll('nav a').forEach(el=>{if(el.hash==='#'+page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
- pages[page]();window.scrollTo(0,0)
+ const anchor=chapter;pages[page]();if(page==='chapters'&&anchor){document.getElementById('chapter-'+anchor)?.scrollIntoView({block:'center'})}else if(page!=='repeats'||!main.querySelector('.drill[open]'))window.scrollTo(0,0)
 }
 function showDay(d){
  day=d;if(location.hash!=='#today')location.hash='today';else render()
@@ -195,7 +337,7 @@ main.addEventListener('click',e=>{
  case 'advance':q++;quiz();window.scrollTo(0,0);return;
  case 'retry':state.answers=[];save();q=0;quiz();window.scrollTo(0,0);return;
  case 'back':return showDay(today());
- case 'set':state.start=dateNum()-day;save();return render();
+ case 'set':if(dateNum()<target()){state.start=dateNum()-day;save();day=today()}return render();
  default:return;
  }
  save();document.querySelector('#finished')?.remove();controls()
