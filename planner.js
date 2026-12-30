@@ -119,6 +119,94 @@ const correct=[1,2,0,3,1,2,0,3,1,2], why=[
 const pad=n=>String(n).padStart(2,'0');
 const taskNames=['book','pen','walk','moon'];
 function checks(d){return state.checks[d]||[false,false,false,false]}
+Object.assign(paths,{
+ today:'M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM14 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM3 15a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM14 15a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z',
+ plan:'M7 3v4M17 3v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 14h1m4 0h1m4 0h.2M7 17h1m4 0h1',
+ chapters:paths.book,
+ repeats:'M3 11a9 9 0 1 1 2.5 7.2M3 5v6h6m3-4v5l3 2',
+ quiz:'M9 5H6a2 2 0 0 0-2 2v13q0 2 2 2h12q2 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 14l3 3 5-6',
+ routine:'M3 6h3v3H3zm7 1.5h11M3 15h3v3H3zm7 1.5h11',
+ wellbeing:paths.leaf,
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5',
+ expand:'M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5',
+ close:'M6 6l12 12M6 18 18 6',
+ more:'M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0m7 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0m7 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+ target:'M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5m0 5 6-6h3l1-3-4 1z',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0zM16 16l5 5',
+ spark:'M10 4Q11 13 19 13Q11 14 10 22Q9 14 2 13Q9 12 10 4M19 2v6m-3-3h6',
+ time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+ chart:'M4 20h16M6 16V9m6 7V4m6 12v-5',
+ verified:'M3 12l4 4L17 6m-5 9 2 2 7-8'
+});
+const titles={today:'Today',plan:'Study plan',chapters:'Chapters',repeats:'Repeat PYQs',quiz:'Cell quiz',routine:'Routine',wellbeing:'Body & mind'};
+const navLink=(k,label=titles[k])=>`<a href="#${k}">${icon(k)}<span>${label}</span></a>`;
+const brand='<a class="brand" href="#today"><img src="mark.svg" width="39" height="39" alt="">NEET <span>Restart</span></a>';
+const booklet=`<a class="download" href="NEET-restart.pdf" download>${icon('download')} Starter PDF</a>`;
+const sheet=document.getElementById('sheet');
+const side=document.getElementById('side');
+side.innerHTML=brand+`<nav class="sideNav" aria-label="Planner">
+ <h3>Study</h3>${['today','plan','chapters'].map(k=>navLink(k)).join('')}
+ <h3>Practice</h3>${navLink('repeats')+navLink('quiz')}
+ <h3>Daily habits</h3>${navLink('wellbeing')+navLink('routine')}</nav>
+ <div class="sideBase"><a href="#plan" class="targetBox" id="targetBox"></a>${booklet}</div>`;
+document.getElementById('dock').innerHTML=navLink('today')+navLink('plan','Plan')+navLink('repeats','Practice')+navLink('wellbeing','Wellbeing')+`<button id="moreBtn" aria-label="More pages" aria-haspopup="dialog">${icon('more')}<span>More</span></button>`;
+sheet.innerHTML=`<div class="row"><h2 id="sheetTitle">More pages</h2><button class="circle" aria-label="Close menu">${icon('close')}</button></div><nav class="sideNav" aria-label="More pages">${navLink('chapters')+navLink('quiz')+navLink('routine')}</nav><a class="targetBox" href="#plan" id="phoneTarget"></a>${booklet}`;
+const moreBtn=document.getElementById('moreBtn');
+moreBtn.onclick=()=>sheet.showModal();
+sheet.addEventListener('click',e=>{if(e.target.closest('a,button')||e.target===sheet&&e.clientY<sheet.getBoundingClientRect().top)sheet.close()});
+function updateTarget(){
+ const count=Math.max(0,target()-dateNum());
+ const text=`<small>${icon('target')} NEET UG 2027</small><strong>${count} <span>day${count===1?'':'s'} left</span></strong><span>${state.exam?'Target':'Estimate'} · ${dateLabel(target(),true)}</span>`;
+ for(const k of ['targetBox','phoneTarget'])document.getElementById(k).innerHTML=text
+}
+let night=false;
+try{night=localStorage.getItem('restart-display')==='night'}catch{}
+function theme(){
+ document.documentElement.dataset.display=night?'night':'light';
+ const button=document.getElementById('display');
+ button.innerHTML=icon(night?'sun':'moon');
+ button.title='Switch to '+(night?'light':'dark')+' mode';
+ button.setAttribute('aria-label',button.title)
+}
+function topBar(){
+ updateTarget();
+ const wd=new Date().toLocaleDateString('en-GB',{weekday:'long'});
+ document.body.dataset.page=page;
+ document.title=titles[page]+' · NEET Restart';
+ document.getElementById('topbar').innerHTML=`${brand}<strong>${titles[page]}</strong><div class="flex"><span class="dateStamp">${icon('plan')} ${wd}, ${dateLabel(dateNum(),true)}</span><button class="circle" id="display"></button></div>`;
+ document.getElementById('display').onclick=()=>{night=!night;theme();try{localStorage.setItem('restart-display',night?'night':'light')}catch{}};
+ moreBtn.classList.toggle('active',['routine','quiz','chapters'].includes(page));theme()
+}
+function focusMode(on){
+ document.body.classList.toggle('deepFocus',on);
+ if(page!=='today')return;
+ const b=document.getElementById('expand');
+ if(!b)return;
+ b.title=on?'Close focus view':'Open focus view';
+ b.setAttribute('aria-label',b.title);
+ b.innerHTML=icon(on?'close':'expand');
+ if(on)document.querySelector('#controls .primary').focus();
+ else b.focus({preventScroll:true})
+}
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&document.body.classList.contains('deepFocus'))focusMode(false)
+});
+main.addEventListener('click',e=>{
+ if(e.target.closest('#expand'))focusMode(!document.body.classList.contains('deepFocus'))
+});
+const searchBox=label=>`<label class="query">${icon('search')}<input type="search" aria-label="Search ${label}" placeholder="Search ${label}" autocomplete="off"></label><p class="noHits" role="status" hidden>No matches here. Clear the search or switch filters.</p>`;
+main.addEventListener('input',e=>{
+ if(e.target.type!=='search')return;
+ const term=e.target.value.trim().toLowerCase(),items=main.querySelectorAll('.chlist>details');
+ let count=0;
+ for(const it of items){
+  it.hidden=!it.querySelector('summary').textContent.toLowerCase().includes(term);
+  if(!it.hidden)count++
+ }
+ main.querySelector('.noHits').hidden=!items.length||count>0
+});
+
 function checklist(){
  const a=lesson(day),m=walkMinutes(day);
  const tasks=[[a[1],a[2]],[a[3],a[4]],['Take a '+m+'-minute walk','After a meal, walk at an easy pace. Indoors counts too.'],['Wind down for bed','Put your phone away 30 minutes before sleep.']];
@@ -127,25 +215,25 @@ function checklist(){
  <div class="track"><div style="width:${count*25}%"></div></div>
  ${tasks.map(([title,info],i)=>`<label class="task"><span class="tile v${i}">${icon(taskNames[i])}</span><span><b>${title}</b><small>${info}</small></span><input type="checkbox" data-check="${i}" ${checks(day)[i]?'checked':''}></label>`).join('')}
  ${day===6?'<a class="primary" href="#quiz">Open cell quiz</a>':''}
- <div class="tip">${count===4?'All four done. Set out the next page and take a break.':'Mind bhatak raha hai? Read one paragraph. Say one fact aloud. <button class="text" data-do="short">Try 5 minutes</button>'}</div>`
+ <div class="tip easyTip">${icon('spark')}<span>${count===4?'All four done. Set out the next page and take a break.':'Mind bhatak raha hai? Start small.'}</span>${count===4?'':'<button class="text" data-do="short">Try 5 minutes</button>'}</div>`
 }
 function weekPanel(){
  let w=Math.floor(day/7);
- return `<div class="row"><h2>Week ${w+1}</h2><div class="flex">
+ return `<div class="row"><div><h2>Week ${w+1}</h2><small class="range">${dateLabel(state.start+w*7)} – ${dateLabel(Math.min(state.start+w*7+6,target()-1))}</small></div><div class="flex">
  <button class="circle" data-day="${(w-1)*7}" aria-label="Previous week" ${!w?'disabled':''}>${icon('prev')}</button>
  <button class="circle" data-day="${(w+1)*7}" aria-label="Next week" ${(w+1)*7>=total()?'disabled':''}>${icon('next')}</button></div></div>
  ${Array.from({length:Math.min(7,total()-w*7)},(_,i)=>{
  let d=w*7+i,a=lesson(d),done=checks(d).every(Boolean);
- return `<button data-day="${d}" ${d===day?'aria-current="step"':''} class="day ${done?'done':''}"><span class="num">${done?icon('check'):i+1}</span>${a[0]}<small>${minutes(a[5])}</small></button>`}).join('')}
+ return `<button data-day="${d}" ${d===day?'aria-current="step"':''} class="day ${done?'done':''}"><span class="num">${done?icon('check'):new Date((state.start+d)*DAY).getUTCDate()}</span><span class="dayTopic">${a[0]}</span><small>${minutes(a[5])}</small></button>`}).join('')}
  ${day!==today()?'<div class="tip"><button class="text" data-do="back">Back to today</button><button class="text" data-do="set">Set as today</button></div>':''}`
 }
 function dashboard(){
  const a=lesson(day);
  main.innerHTML=`<section class="hero">
- <div class="eyebrow">Week ${Math.floor(day/7)+1} <i></i> Day ${1+day%7} <i></i> ${dateLabel(state.start+day)}</div>
+ <div class="eyebrow"><span class="dayTag">${icon('plan')} Week ${Math.floor(day/7)+1} · Day ${1+day%7}</span>${day===today()?'':dateLabel(state.start+day)}</div>
  <h1 class="${a[0].length>17?'long':''}">${a[0]}</h1>
  <div class="meta">${icon('book')}${day<7?'Biology <i></i> Class 11 <i></i> Chapter 8':'Daily goal <i></i> '+minutes(a[5])+' <i></i> '+(day===today()?'Today':'Preview')}</div>
- <div class="timer" id="controls"></div></section>
+ <div class="focusLine"><div class="timer" id="controls"></div><button class="circle" id="expand" title="Open focus view" aria-label="Open focus view">${icon('expand')}</button></div><p class="focusNote">${a[2]}</p></section>
  <div class="grid"><section id="tasks" class="panel">${checklist()}</section>
  <aside class="panel week">${weekPanel()}</aside></div>
  ${dailyLinks()}
@@ -197,7 +285,7 @@ function chapters(){
  ${choice({study:'In the plan · '+active.length,skip:'Leave for later · '+(eligible.length-active.length)},tier,'tier')}</div>
  <div class="row"><h2>${subjects[sub]} · ${grade==='all'?'11 & 12':grade==='xi'?'11':'12'}</h2><span class="count">${n} / ${active.length} revised</span></div>
  <p>${tier==='study'?'Follow the week numbers for learning order. Foundation chapters help you handle later numericals and concepts.':'Defer these during your first pass. If a topic costs you marks in two mocks, move it into your next review block.'}</p>
- <div class="chlist">${visible.map(id=>{
+ ${searchBox('chapters')}<div class="chlist">${visible.map(id=>{
  const [title,g,refs]=courses[id],list=assigned[id],slots=list?.filter(x=>x<total()&&entries(x).some(t=>t.id===id)),nt=questionsSince(id,2024);
  const related=dlist.filter(i=>drills[i][0]===id);
  return `<details id="chapter-${id}" ${id===chapter?'open':''}><summary><span><small>Class ${g} · ${list?'Week '+(1+Math.floor(list[0]/7))+(foundation.includes(id)?' · Foundation':''):'Extra time'}${state.reviewed[id]?' · Revised':''}</small><strong>${title}</strong></span><span class="freq">${refs.length} Q<small>${yearsIn(refs)} / 10 years</small></span></summary>
@@ -221,14 +309,14 @@ function repeats(){
  main.innerHTML=intro('Previous year questions · 2017–2026','Repeated concepts','Try an original question, then open the linked PYQs. The count shows years the idea appeared, not identical wording.')+
  `<div class="stack"><section class="panel stack">${choice(Object.fromEntries(subjectKeys.map(k=>[k,subjects[k]+' · '+drills.filter(x=>x[0][0]===k).length])),group,'group')}
  <div class="flex row">${choice({all:'All',new:'Untried',wrong:'Mistakes'},practice,'practice')}<span class="count" id="score">${all.filter(i=>drills[i][4]===state.drill[i]).length} / ${all.length} correct</span></div>
- <div class="chlist">${list.map(card).join('')||'<p>No questions in this filter. Choose All to practise again.</p>'}</div>
+ ${searchBox('concepts')}<div class="chlist">${list.map(card).join('')||'<p>No questions in this filter. Choose All to practise again.</p>'}</div>
  <a href="#quiz">Take the original 10-question cell quiz</a></section>${sources()}</div>`;
  if(opened>=0){document.getElementById('drill-'+opened)?.scrollIntoView({block:'start'});opened=-1}
 }
 function plan(){
  const w=Math.floor(today()/7);
  main.innerHTML=intro('NEET UG 2027',total()+' study days',dateLabel(state.start,true)+' to '+dateLabel(target()-1,true)+' · Biology gets the largest study block.')+
- `<div class="grid"><section class="panel"><h2>Daily schedule</h2>
+ `<div class="grid"><section class="panel"><h2>${icon('plan')}Daily schedule</h2>
  ${Array.from({length:Math.ceil(total()/7)},(_,i)=>{
  const len=Math.min(7,total()-i*7),start=state.start+i*7;
  return `<details ${w===i?'open':''}><summary>Week ${i+1} · ${total()-i*7<=4?'Final revision':weeksData[i]?.[0]||mockThemes[(i-13)%4]}</summary>
@@ -236,17 +324,17 @@ function plan(){
  const n=i*7+j;
  return `<button class="day" data-day="${n}" ${n===today()?'aria-current="step"':''}><span class="num">${j+1}</span>${lesson(n)[0]}<small>${minutes(lesson(n)[5])}</small></button>`}).join('')}</details>`
  }).join('')}</section>
- <aside class="stack"><section class="panel"><h2>Target date</h2><p>${dateLabel(target(),true)} · ${state.exam?'Your chosen date':'Planning estimate'}. Verify the official date with ${ext('https://neet.nta.nic.in/','NTA')}.</p>
+ <aside class="stack"><section class="panel"><h2>${icon('target')}Target date</h2><p>${dateLabel(target(),true)} · ${state.exam?'Your chosen date':'Planning estimate'}. Verify the official date with ${ext('https://neet.nta.nic.in/','NTA')}.</p>
  <form id="dateform"><label>Exam date<input type="date" name="exam" value="${state.exam||'2027-05-02'}" min="${new Date((Math.max(dateNum(),state.start)+1)*DAY).toISOString().slice(0,10)}" max="2027-12-31" required></label><button class="outline">Update plan</button></form><p>The last four study days are reserved for revision. An earlier exam shortens the plan. A later one adds review days.</p></section>
- <section class="panel"><h2>Keep it manageable</h2><p>Before the first game, do five minutes of NCERT. Say one fact in Hinglish. If your attention wanders, return to the last line you understood.</p><p>Daily times are goals. Split longer days into 25-minute blocks with breaks. Keep about 60% for Biology, then share the rest between Chemistry and Physics.</p><p><a href="#chapters">See your priority chapters</a> · <a href="#repeats">Try repeated concepts</a></p></section>
- <section class="panel"><h2>Track your mocks</h2><p>350 is a working target. A possible split is 240 Biology, 70 Chemistry and 40 Physics. Check progress using full papers.</p>
+ <section class="panel"><h2>${icon('spark')}Keep it manageable</h2><p>Before the first game, do five minutes of NCERT. Say one fact in Hinglish. If your attention wanders, return to the last line you understood.</p><p>Daily times are goals. Split longer days into 25-minute blocks with breaks. Keep about 60% for Biology, then share the rest between Chemistry and Physics.</p><p><a href="#chapters">See your priority chapters</a> · <a href="#repeats">Try repeated concepts</a></p></section>
+ <section class="panel"><h2>${icon('chart')}Track your mocks</h2><p>350 is a working target. A possible split is 240 Biology, 70 Chemistry and 40 Physics. Check progress using full papers.</p>
  <form id="mockform">${subjectKeys.map(k=>`<label>${subjects[k]}<input type="number" name="${k}" required min="-${k==='b'?90:45}" max="${k==='b'?360:180}"></label>`).join('')}<button class="outline">Save mock</button></form>
  ${Object.entries(state.testLog).reverse().map(([id,s],j)=>`<p>${dateLabel(s.date)} · <b>${s.b+s.c+s.p} / 720</b> · Bio ${s.b}, Chem ${s.c}, Phy ${s.p} <button class="text" data-remove="${id}">Remove</button></p>`).join('')}</section>
- <section class="panel resources"><h2>Practice material</h2>${Object.values(subjects).map(s=>ext('https://questions.examside.com/past-years/medical/neet/'+s.toLowerCase(),s+' · ExamSIDE')).join('')}<a href="NEET-restart.pdf" download>Original starter workbook</a><p>Use the online schedule for updated chapters. The starter PDF includes the earlier outline.</p></section></aside></div>`
+ <section class="panel resources"><h2>${icon('book')}Practice material</h2>${Object.values(subjects).map(s=>ext('https://questions.examside.com/past-years/medical/neet/'+s.toLowerCase(),s+' · ExamSIDE')).join('')}<a href="NEET-restart.pdf" download>Original starter workbook</a><p>Use the online schedule for updated chapters. The starter PDF includes the earlier outline.</p></section></aside></div>`
 }
 function dailyLinks(){
  const ids=entries(day).map(x=>x.id),i=dlist.find(k=>ids.includes(drills[k][0])&&state.drill[k]!==drills[k][4])??dlist.find(k=>ids.includes(drills[k][0]));
- return `<div class="panel more"><h2>${ids.length?'Chapter practice':'Revision practice'}</h2><p>${day<3?'Before your first game, start with just five minutes. Read one paragraph and explain it aloud in Hinglish.':'Try a question before checking the solution. Write one line about each error and retry it in two days.'}</p>
+ return `<div class="panel more"><h2>${icon("book")}${ids.length?'Chapter practice':'Revision practice'}</h2><p>${day<3?'Before your first game, start with just five minutes. Read one paragraph and explain it aloud in Hinglish.':'Try a question before checking the solution. Write one line about each error and retry it in two days.'}</p>
  <div class="refs">${ids.map(id=>`<button data-course="${id}">${fullName(id)}</button>`).join('')||'<a href="#chapters">Review chapter list</a>'}</div>
  ${i!=null?`<button class="outline" data-open="${i}">Practise · ${drills[i][1]}</button>`:'<a href="#repeats">Review repeated concepts</a>'}
  ${day>=91&&(day%7===0)&&total()-day>6?`<p>${ext(base+(2025-((Math.floor(day/7)-13)%9)),'Open indexed paper')} · <a href="#plan">Log a mock</a></p>`:''}</div>`
@@ -255,7 +343,7 @@ main.addEventListener('submit',e=>{
  e.preventDefault();const f=new FormData(e.target);
  if(e.target.id==='dateform'){state.exam=f.get('exam');day=today()}
  if(e.target.id==='mockform')state.testLog[Date.now()]={date:dateNum(),b:+f.get('b'),c:+f.get('c'),p:+f.get('p')};
- save();plan()
+ save();updateTarget();plan()
 });
 main.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el)return;
@@ -275,7 +363,7 @@ main.addEventListener('click',e=>{
  const all=dlist.filter(j=>drills[j][0][0]===group);
  document.querySelector('#score').textContent=all.filter(j=>drills[j][4]===state.drill[j]).length+' / '+all.length+' correct'
  }
- if(a.remove){delete state.testLog[a.remove];save();plan()}
+ if(a.remove){delete state.testLog[a.remove];save();updateTarget();plan()}
 })
 
 // Wellbeing is keyed by local calendar date. Study rescheduling leaves these records in place.
@@ -313,10 +401,10 @@ function wellRow(k,title,info,v=0){
 function recentWeek(){
  const days=Array.from({length:7},(_,i)=>dateNum()-6+i);
  const active=days.filter(n=>wellnessNames.some(k=>done(n,k))).length;
- return `<div class="row"><h2>Last seven days</h2><span class="count">${active} active</span></div>
+ return `<div class="row"><h2>${icon('chart')}Last seven days</h2><span class="count">${active} active</span></div>
  <div class="spark">${days.map(n=>{
  const count=wellnessNames.filter(k=>done(n,k)).length;
- return `<div class="${n===dateNum()?'thisDay':''}"><small>${new Date(n*DAY).toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'})}</small><b class="${count?'marked':''}" aria-label="${dateLabel(n)} · ${count} completed">${count||'–'}</b></div>`}).join('')}</div>
+ return `<div class="${n===dateNum()?'thisDay':''}"><small>${new Date(n*DAY).toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'})}</small><span class="barChart"><span style="height:${count*20}%"></span></span><b class="${count?'marked':''}" aria-label="${dateLabel(n)} · ${count} completed">${count||'–'}</b></div>`}).join('')}</div>
  <p>Each number is a count of habits you completed. A single check counts as an active day.</p>`
 }
 const senses=[
@@ -349,14 +437,14 @@ function wellbeing(){
  const title=train?'Strength day':'Easy movement';
  main.innerHTML=`<div id="well">
  <section class="hero morning">
- <div class="eyebrow">${dateLabel(n,true)} <i></i> ${easy?'Light day':title}</div>
+ <div class="eyebrow"><span class="dayTag">${icon('leaf')} ${easy?'Light day':title}</span></div>
  <h1>Body &amp; mind</h1>
- <div class="meta">${easy?'A short walk and a moment to reset.':'One small habit at a time.'}</div>
+ <div class="meta">${easy?'A short walk and a moment to reset.':'Start with a walk and a moment to reset.'}</div>
  <div id="wellStatus" role="status">${wellStatus()}</div>
  <button class="outline" data-well="light" aria-pressed="${!!easy}">${icon('leaf')} ${easy?'Show full day':'Try a lighter day'}</button></section>
  <div class="wellGrid">
  <section class="panel">
- <div class="row"><h2>Move your body</h2><span class="count">${train?'Walk + strength':'Walk'}</span></div>
+ <div class="row"><h2>${icon('strength')}Move your body</h2><span class="count">${train?'Walk + strength':'Walk'}</span></div>
  ${wellRow('walk','Walk for '+walkMinutes(n-state.start)+' minutes',easy?'A slow walk indoors counts. Rest if you need to.':'After a meal, go at a pace where you can talk. Two shorter walks count too.',2)}
  ${train?wellRow('strength','Try one gentle round','Do up to '+reps+' of each move below. Rest between moves. Skip any that hurt.'):''}
  <details ${train?'open':''}><summary>Home strength routine</summary>
@@ -371,7 +459,7 @@ function wellbeing(){
  <p>From week two, try strength on days 2 and 5 each week. Other days are for gentle walking or rest. No catching up missed workouts.</p></details>
  <details><summary>Food and study breaks</summary><p>Keep water near your desk. Pause between study blocks to stretch or move around. Eat regular meals. A simple option is dal, rice or roti, vegetables and curd, with fruit as a snack.</p></details>
  </section>
- <section class="panel"><div class="row"><h2>Clear your mind</h2><span class="count lavender">Focus</span></div>
+ <section class="panel"><div class="row"><h2>${icon('leaf')}Clear your mind</h2><span class="count lavender">Focus</span></div>
  ${!easy?wellRow('focus','Five minutes before gaming','Before your first match or reel, open the book. Read a paragraph and explain one idea in Hinglish.',1):''}
  ${wellRow('reset',easy?'Notice three things around you':'Try a grounding exercise',easy?'Look up. Say one thing you see, hear and feel. That’s enough.':'Take your time. You can use the guided steps or practise away from the phone.')}
  <div class="senseBox" id="senseBox">${sensePanel()}</div>
@@ -380,7 +468,7 @@ function wellbeing(){
  </section>
  </div>
  <div class="wellGrid">
- <section class="panel"><h2>Sleep and screens</h2>
+ <section class="panel"><h2>${icon('moon')}Sleep and screens</h2>
  ${easy?'<p>Keep the evening gentle. The rest is optional today.</p>':wellRow('bed','Leave your phone away from bed','Finish the last match before your wind-down time. Put out tomorrow’s book.',3)}
  <label class="wake">Choose a realistic wake time<input type="time" id="wake" value="${health.wake}"></label>
  <div id="times">${sleepTimes()}</div>
@@ -421,7 +509,7 @@ function routine(){
  ['Free time','Keep a planned time for entertainment. Pick an end time before you start and avoid starting another match near it. Try ending 30 minutes earlier than usual.'],
  ['Before bed','Leave your phone away from bed for the last 30 minutes. Write down one thing you learned, one worry and your first task tomorrow. Aim for a regular wake time and enough sleep.']
  ];
- main.innerHTML=intro('Everyday habits','A flexible routine','Follow the order even when your day starts late.')+'<a class="button outline" href="#wellbeing">Open Body &amp; mind</a>'+`<div class="grid"><section class="panel stack">${parts.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</section>
+ main.innerHTML=intro('Everyday habits','A flexible routine','Follow the order even when your day starts late.')+'<a class="button outline" href="#wellbeing">Open Body &amp; mind</a>'+`<div class="grid"><section class="panel stack rhythm">${parts.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</section>
  <aside class="stack"><section class="panel"><h2>On a difficult day</h2><p>Open the book for five minutes. Answer one question and count that as studying. Continue tomorrow without doubling your workload.</p></section>
  <section class="panel"><h2>Sunday check-in</h2><p>How many days did you study? What was the easiest moment to begin? Choose one change for the week ahead.</p><p>To move the schedule, open a day and choose “Set as today”. Your checkmarks stay in place. The exam target stays fixed, so moving the start can shorten the plan.</p></section>
  <section class="panel"><h2>Study offline</h2><p>Print the planner and try the quiz away from your phone.</p><p><a href="NEET-restart.pdf" download>Download the workbook</a></p></section></aside></div>`
@@ -444,7 +532,7 @@ function render(){
  const pages={today:dashboard,plan,quiz,routine,chapters,repeats,wellbeing};
  page=location.hash.slice(1);if(!Object.hasOwn(pages,page))page='today';
  document.querySelectorAll('nav a,.healthLink').forEach(el=>{if(el.hash==='#'+page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
- const anchor=chapter;pages[page]();if(page==='chapters'&&anchor){document.getElementById('chapter-'+anchor)?.scrollIntoView({block:'center'})}else if(page!=='repeats'||!main.querySelector('.drill[open]'))window.scrollTo(0,0)
+ document.body.classList.remove('deepFocus');topBar();const anchor=chapter;pages[page]();if(page==='chapters'&&anchor){document.getElementById('chapter-'+anchor)?.scrollIntoView({block:'center'})}else if(page!=='repeats'||!main.querySelector('.drill[open]'))window.scrollTo(0,0)
 }
 function showDay(d){
  day=d;if(location.hash!=='#today')location.hash='today';else render()
